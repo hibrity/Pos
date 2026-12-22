@@ -109,6 +109,7 @@ export function Totem() {
       <header className="kiosk-header">
         <a className="kiosk-back" href="#/pdv" aria-label="Sair">‹</a>
         <h1>Escolha seus produtos</h1>
+        <span style={{ marginLeft: "auto", fontSize: 12, background: "rgba(255,255,255,.2)", padding: "4px 10px", borderRadius: 999 }}>demo v3</span>
       </header>
 
       <nav className="kiosk-cats">
