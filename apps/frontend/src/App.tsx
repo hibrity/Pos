@@ -8,7 +8,7 @@ import { Vision } from "./pages/Vision";
 type Route = "/pdv" | "/totem" | "/admin" | "/scan" | "/vision";
 
 function currentRoute(): Route {
-  const h = window.location.hash as Route | "";
+  const h = window.location.hash.replace(/^#/, "");
   if (h === "/totem" || h === "/admin" || h === "/scan" || h === "/vision") return h;
   return "/pdv";
 }
