@@ -22,13 +22,25 @@ export function App() {
     return () => window.removeEventListener("hashchange", onHash);
   }, []);
 
+  const isTotem = route === "/totem";
+
+  if (isTotem) {
+    return (
+      <div className="app">
+        <main>
+          <Totem />
+        </main>
+      </div>
+    );
+  }
+
   return (
     <div className="app">
       <nav className="topbar">
         <strong>SuperPOS</strong>
         <div className="tabs">
           <a href="#/pdv" className={route === "/pdv" ? "active" : ""}>PDV</a>
-          <a href="#/totem" className={route === "/totem" ? "active" : ""}>Totem</a>
+          <a href="#/totem" className={isTotem ? "active" : ""}>Totem</a>
           <a href="#/admin" className={route === "/admin" ? "active" : ""}>Admin</a>
           <a href="#/scan" className={route === "/scan" ? "active" : ""}>Scan & Go</a>
           <a href="#/vision" className={route === "/vision" ? "active" : ""}>Visão (P&D)</a>
@@ -36,7 +48,6 @@ export function App() {
       </nav>
       <main>
         {route === "/pdv" && <Pdv />}
-        {route === "/totem" && <Totem />}
         {route === "/admin" && <Admin />}
         {route === "/scan" && <Scan />}
         {route === "/vision" && <Vision />}

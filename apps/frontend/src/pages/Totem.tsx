@@ -65,7 +65,13 @@ export function Totem() {
   }
 
   return (
-    <div className="layout">
+    <div>
+      <header style={{ display: "flex", alignItems: "baseline", gap: 12, padding: "18px 20px 0" }}>
+        <h1 style={{ fontSize: 28, margin: 0 }}>🛒 Autoatendimento</h1>
+        <span style={{ color: "#64748b" }}>faça seu pedido no toque</span>
+        <a href="#/pdv" style={{ marginLeft: "auto", fontSize: 13, color: "#64748b" }}>sair do modo totem</a>
+      </header>
+      <div className="layout">
       <section className="panel">
         <h2>Toque no produto para adicionar</h2>
         <div className="scan-row">
@@ -121,6 +127,7 @@ export function Totem() {
         )}
         {s.error && <div className="feedback err">{s.error}</div>}
       </aside>
+      </div>
     </div>
   );
 }
