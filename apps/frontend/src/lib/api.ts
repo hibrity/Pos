@@ -54,7 +54,7 @@ export interface ValidationResultJson { sessionId: number; status: string; diver
 export interface VisionCandidateJson { attemptId: number; sku: string | null; name: string | null; confidence: number; provider: string }
 export interface VisionMetricsJson { total: number; aceitos: number; rejeitados: number; pendentes: number; taxaAceitacao: number }
 
-export const api = {
+const realApi = {
   login: (email: string, password: string) =>
     req<{ token: string; user: { email: string; name: string; role: string } }>("/auth/login", { method: "POST", body: JSON.stringify({ email, password }) }),
   stores: () => req<StoreJson[]>("/stores"),
@@ -82,3 +82,10 @@ export const api = {
   resolveConflict: (saleId: number) => req<unknown>(`/sales/${saleId}/resolve-conflict`, { method: "POST" }),
   sales: () => req<unknown[]>("/sales"),
 };
+
+import { makeDemoApi } from "./demoApi";
+
+/** Modo demo (build estático, ex.: GitHub Pages): backend simulado no localStorage. */
+const demo = import.meta.env.VITE_DEMO === "1";
+
+export const api: typeof realApi = demo ? makeDemoApi() : realApi;
