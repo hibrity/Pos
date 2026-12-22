@@ -6,12 +6,37 @@ interface BarcodeDetectorLike {
   detect(source: HTMLVideoElement): Promise<{ rawValue: string }[]>;
 }
 
+/** Categorias do seed: 1 bebidas · 2 padaria · 3 mercearia. */
+const CATS = [
+  { id: 0, name: "Todos", emoji: "🍽️" },
+  { id: 1, name: "Bebidas", emoji: "🥤" },
+  { id: 2, name: "Padaria", emoji: "🥖" },
+  { id: 3, name: "Mercearia", emoji: "🛒" },
+];
+
+const EMOJI: Record<string, string> = {
+  "7890000000017": "💧",
+  "7890000000024": "🥤",
+  "7890000000031": "🍺",
+  "7890000000048": "🥖",
+  "7890000000055": "🍰",
+  "7890000000062": "🍚",
+  "7890000000079": "🫘",
+  "7890000000086": "☕",
+  "7890000000093": "🍬",
+  "7890000000109": "🥛",
+};
+
 /**
- * Autoatendimento (totem): navegação por toque, leitura opcional de câmera
- * (BarcodeDetector, quando o navegador suporta) e checkout em sandbox.
+ * Autoatendimento (totem) — modo quiosque em tela cheia, navegação por toque,
+ * layout tipo quiosque de fast-food: header vermelho, barra de categorias,
+ * grade de cards e rodapé fixo com cancelar/pagamento.
  */
 export function Totem() {
   const s = useStore("TOTEM");
+  const [cat, setCat] = useState(0);
+  const [bag, setBag] = useState(false);
+  const [paying, setPaying] = useState(false);
   const [scanning, setScanning] = useState(false);
   const [scanMsg, setScanMsg] = useState<string | null>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
@@ -28,7 +53,8 @@ export function Totem() {
     }
     const w = window as unknown as { BarcodeDetector?: new (o?: { formats?: string[] }) => BarcodeDetectorLike };
     if (!w.BarcodeDetector) {
-      setScanMsg("Câmera indisponível neste navegador — use a grade ou digite o SKU");
+      setScanMsg("Câmera indisponível — toque nos produtos ou digite o SKU");
+      setTimeout(() => setScanMsg(null), 3500);
       return;
     }
     try {
@@ -47,6 +73,7 @@ export function Totem() {
             if (p) {
               s.add(p);
               setScanMsg("Adicionado: " + p.name);
+              setTimeout(() => setScanMsg(null), 2000);
             } else {
               setScanMsg("Código não catalogado: " + raw);
             }
@@ -64,70 +91,121 @@ export function Totem() {
     }
   }
 
+  const finish = async () => {
+    setPaying(true);
+    await new Promise((r) => setTimeout(r, 900));
+    await s.checkout("cartao-sandbox");
+    setPaying(false);
+    setBag(false);
+  };
+
+  const newOrder = () => s.clear();
+
+  const shown = cat === 0 ? s.products : s.products.filter((p) => p.categoryId === cat);
+  const confirmed = s.receipt?.status === "confirmado";
+
   return (
-    <div>
-      <header style={{ display: "flex", alignItems: "baseline", gap: 12, padding: "18px 20px 0" }}>
-        <h1 style={{ fontSize: 28, margin: 0 }}>🛒 Autoatendimento</h1>
-        <span style={{ color: "#64748b" }}>faça seu pedido no toque</span>
-        <a href="#/pdv" style={{ marginLeft: "auto", fontSize: 13, color: "#64748b" }}>sair do modo totem</a>
+    <div className="kiosk">
+      <header className="kiosk-header">
+        <a className="kiosk-back" href="#/pdv" aria-label="Sair">‹</a>
+        <h1>Escolha seus produtos</h1>
       </header>
-      <div className="layout">
-      <section className="panel">
-        <h2>Toque no produto para adicionar</h2>
-        <div className="scan-row">
-          <button className={scanning ? "secondary" : ""} onClick={() => void toggleScan()}>
-            {scanning ? "Parar câmera" : "Escanear com a câmera"}
+
+      <nav className="kiosk-cats">
+        {CATS.map((c) => (
+          <button key={c.id} className={cat === c.id ? "active" : ""} onClick={() => setCat(c.id)}>
+            {c.emoji} {c.name}
           </button>
-          {scanMsg && <span className="muted">{scanMsg}</span>}
+        ))}
+        <button className={scanning ? "active" : ""} onClick={() => void toggleScan()} title="Escanear código de barras">
+          📷 Código
+        </button>
+      </nav>
+
+      {scanning && (
+        <div className="kiosk-scan">
+          <video ref={videoRef} playsInline muted autoPlay />
+          {scanMsg && <p>{scanMsg}</p>}
         </div>
-        {scanning && <video ref={videoRef} style={{ width: "100%", maxWidth: 420, borderRadius: 10, marginBottom: 14 }} playsInline muted />}
-        {s.offlineCatalog && <p className="muted">⚠ Catálogo em cache offline</p>}
-        <div className="grid-products">
-          {s.products.map((p: ProductJson) => (
-            <button key={p.id} className="product-card" onClick={() => s.add(p)}>
-              <div className="name">{p.name}</div>
-              <div className="price">{s.formatBRL(p.priceCents)}</div>
+      )}
+
+      <main className="kiosk-main">
+        <div className="kiosk-grid">
+          {shown.map((p: ProductJson) => (
+            <button key={p.id} className="kiosk-card" onClick={() => s.add(p)}>
+              <div className="kiosk-thumb">{EMOJI[p.sku] ?? "🍽️"}</div>
+              <div className="kiosk-name">{p.name}</div>
+              <div className="kiosk-price">{s.formatBRL(p.priceCents)}</div>
             </button>
           ))}
         </div>
-      </section>
+        {shown.length === 0 && <p className="kiosk-empty">Nenhum produto nesta categoria.</p>}
+        {s.offlineCatalog && <p className="kiosk-note">⚠ Catálogo em cache offline</p>}
+      </main>
 
-      <aside className="panel">
-        <h3>Seu pedido</h3>
-        {s.cart.length === 0 && <p className="muted">Toque nos produtos para começar</p>}
-        {s.cart.map((l) => (
-          <div className="cart-line" key={l.product.id}>
-            <div>
-              {l.product.name}
-              <div className="muted">{s.formatBRL(l.product.priceCents)} un.</div>
-            </div>
-            <div className="qty">
-              <button className="secondary" onClick={() => s.setQty(l.product.id, l.qty - 1)}>−</button>
-              <span>{l.qty}</span>
-              <button className="secondary" onClick={() => s.setQty(l.product.id, l.qty + 1)}>+</button>
-            </div>
-          </div>
-        ))}
-        <div className="totals">
-          <div className="line"><span>Subtotal</span><span>{s.formatBRL(s.totals.subtotalCents)}</span></div>
-          <div className="line"><span>Descontos</span><span>−{s.formatBRL(s.totals.discountCents)}</span></div>
-          <div className="line total"><span>Total</span><span>{s.formatBRL(s.totals.totalCents)}</span></div>
-        </div>
-        <div className="big-actions">
-          <button disabled={s.cart.length === 0} onClick={() => void s.checkout()}>
-            Pagar (sandbox)
+      <footer className="kiosk-footer">
+        <span className="kiosk-status">
+          {s.cart.length === 0 ? "Nenhum item adicionado" : `${s.cart.reduce((a, l) => a + l.qty, 0)} item(ns) · Total ${s.formatBRL(s.totals.totalCents)}`}
+        </span>
+        <div className="kiosk-actions">
+          <button className="kiosk-cancel" onClick={s.clear} disabled={s.cart.length === 0}>✕ Cancelar</button>
+          <button className="kiosk-bag" onClick={() => setBag(true)} disabled={s.cart.length === 0}>
+            ✓ Sacola {s.totals.totalCents > 0 && s.formatBRL(s.totals.totalCents)}
           </button>
-          <button className="secondary" disabled={s.cart.length === 0} onClick={s.clear}>Cancelar</button>
         </div>
-        {s.receipt && (
-          <div className="feedback ok">
-            {s.receipt.status === "confirmado" && <>Pedido confirmado · Recibo {s.receipt.receiptCode}</>}
-            {s.receipt.status === "na-fila" && <>Pedido salvo offline · Total {s.formatBRL(s.receipt.totalCents)}</>}
+      </footer>
+
+      {bag && (
+        <div className="kiosk-overlay" onClick={(e) => e.target === e.currentTarget && setBag(false)}>
+          <div className="kiosk-modal">
+            <h2>Seu pedido</h2>
+            {s.cart.map((l) => (
+              <div className="kiosk-line" key={l.product.id}>
+                <span className="kiosk-line-emoji">{EMOJI[l.product.sku] ?? "🍽️"}</span>
+                <div className="kiosk-line-info">
+                  <strong>{l.product.name}</strong>
+                  <small>{s.formatBRL(l.product.priceCents)} un.</small>
+                </div>
+                <div className="kiosk-line-qty">
+                  <button onClick={() => s.setQty(l.product.id, l.qty - 1)}>−</button>
+                  <span>{l.qty}</span>
+                  <button onClick={() => s.setQty(l.product.id, l.qty + 1)}>+</button>
+                </div>
+              </div>
+            ))}
+            <div className="kiosk-totals">
+              <div><span>Subtotal</span><span>{s.formatBRL(s.totals.subtotalCents)}</span></div>
+              <div><span>Descontos</span><span>−{s.formatBRL(s.totals.discountCents)}</span></div>
+              <div className="kiosk-grand"><span>Total</span><span>{s.formatBRL(s.totals.totalCents)}</span></div>
+            </div>
+            <button className="kiosk-pay" disabled={paying} onClick={() => void finish()}>
+              {paying ? "Processando pagamento…" : `💳 Pagar aqui · ${s.formatBRL(s.totals.totalCents)}`}
+            </button>
+            <button className="kiosk-keep" onClick={() => setBag(false)}>Continuar comprando</button>
           </div>
-        )}
-        {s.error && <div className="feedback err">{s.error}</div>}
-      </aside>
-      </div>
+        </div>
+      )}
+
+      {(paying || confirmed) && (
+        <div className="kiosk-overlay kiosk-centered">
+          <div className="kiosk-modal kiosk-done">
+            {paying ? (
+              <>
+                <div className="kiosk-spinner" />
+                <h2>Aproxime ou insira o cartão…</h2>
+                <p className="kiosk-note">pagamento sandbox — nada é cobrado</p>
+              </>
+            ) : (
+              <>
+                <div className="kiosk-check">✓</div>
+                <h2>Pedido confirmado!</h2>
+                <p className="kiosk-note">Recibo {s.receipt?.receiptCode} · Total {s.formatBRL(s.receipt?.totalCents ?? 0)}</p>
+                <button className="kiosk-pay" onClick={newOrder}>Fazer novo pedido</button>
+              </>
+            )}
+          </div>
+        </div>
+      )}
     </div>
   );
 }
